@@ -137,8 +137,19 @@ bunlar kısa ve dağınıktır.
 
 Çıktı: `04b_tilt_histogram.png`.
 
-### B. Güçlü ve dikey kenarlar
+### B. Güçlü ve dikey kenarlar (renkli gradyan)
 `|g_x| > T` **ve** `|g_x| > 2·|g_y|` (gradyan yatay ⇒ kenar dikey).
+
+**Gradyan gri görüntüden değil renkli görüntüden hesaplanır** (`color_sobel`):
+B, G, R kanallarının her biri ayrı ayrı yumuşatılıp Sobel'den geçirilir; her
+pikselde gradyan büyüklüğü en fazla olan kanalın $(g_x, g_y)$ değeri alınır.
+**Neden?** Gri dönüşüm üç kanalı tek sayıya indirir ve bilgi kaybeder:
+kırmızı (232, 26, 40) ve yeşil (60, 120, 20) sırtların ikisi de
+$Y \approx 90$ verir. Gri görüntüde aralarında kenar yoktur. Bu hata sentetik
+testte bulundu (Windows'ta 12 kitaptan 8'i bulunuyordu); düzeltmeyle sırt bulma
+oranı 0.87 → 0.97, top-1 0.79 → 0.87 oldu. Eğim tahmini (A) gri görüntüde
+kalır, çünkü orada tüm kenarlardan oylama yapılır ve birkaç kayıp kenar sonucu
+değiştirmez.
 
 ### C. Uzun dikey çizgiler
 Dikey kenar haritası, boyu yüksekliğin %6'sı olan **dikey kutu filtresiyle**
@@ -308,3 +319,4 @@ kullanılabilir.
 12. Tesseract'a neden ikili görüntü veriyorsun? Gri görüntü hangi durumda daha iyi?
 13. Levenshtein'in karmaşıklığı nedir? “partial” skor neden gerekli?
 14. Scratch ile OpenCV arasındaki hız farkı neden var? (C++, SIMD, sabit nokta aritmetiği)
+15. Kenarları neden gri değil renkli görüntüde arıyorsun? Gri dönüşümde hangi bilgi kaybolur? Örnek ver.

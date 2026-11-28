@@ -104,8 +104,13 @@ def detect_spines(work: np.ndarray, work_color: np.ndarray, scale: float, cfg: C
     valid = ops.box_filter(valid.astype(np.uint8), 7, 7) > 0.999
     stages["04_deskewed"] = deskewed
 
+    deskew_color = ops.warp(work_color, M_rot, size, border_value=0)
+
     # B. strong, vertical edges --------------------------------------------
-    gx, gy = ops.sobel(deskewed)
+    # Gradient of the COLOR image: two spines with different colors can have the
+    # same gray level (e.g. red and green, both Y ~ 90), so the gray gradient
+    # would miss the boundary between them.
+    gx, gy = color_sobel(deskew_color, cfg, ops)
     mag = filters.gradient_magnitude(gx, gy)
     stages["05_gradient_mag"] = mag
     T = np.percentile(mag[valid], cfg.edge_percentile) if valid.any() else mag.max()
@@ -137,7 +142,6 @@ def detect_spines(work: np.ndarray, work_color: np.ndarray, scale: float, cfg: C
     strength = [np.inf] + [profile_s[p] / max(profile_s.max(), 1e-9) for p in inner] + [np.inf]
 
     # F. merge over-segmented neighbours (text lines inside one spine) ------------
-    deskew_color = ops.warp(work_color, M_rot, size, border_value=0)
     bounds = merge_by_dominant_color(deskew_color, valid, bounds, strength, cfg)
     plots["profile"]["merged_bounds"] = bounds
 
@@ -163,6 +167,34 @@ def detect_spines(work: np.ndarray, work_color: np.ndarray, scale: float, cfg: C
 
     return Detection(tilt_deg=tilt, spines=spines, deskew_matrix=T_full,
                      stages=stages, plots=plots)
+
+
+# ---------------------------------------------------------------- step B helper
+def color_sobel(color: np.ndarray, cfg: Config, ops) -> tuple[np.ndarray, np.ndarray]:
+    """Sobel gradient of a 3-channel image.
+
+    Each channel (B, G, R) is smoothed and differentiated separately; at every
+    pixel we keep (gx, gy) of the channel with the largest gradient magnitude.
+    An edge therefore exists wherever ANY channel changes, not only where the
+    luminance changes.
+    """
+    best_gx = best_gy = best_mag = None
+    for c in range(color.shape[2]):
+        ch = np.ascontiguousarray(color[..., c])
+        if cfg.denoise == "gaussian":
+            ch = ops.gaussian_blur(ch, cfg.gaussian_ksize, cfg.gaussian_sigma)
+        elif cfg.denoise == "median":
+            ch = ops.median(ch, cfg.median_ksize)
+        gx, gy = ops.sobel(ch)
+        mag = filters.gradient_magnitude(gx, gy)
+        if best_mag is None:
+            best_gx, best_gy, best_mag = gx, gy, mag
+        else:
+            take = mag > best_mag
+            best_gx = np.where(take, gx, best_gx)
+            best_gy = np.where(take, gy, best_gy)
+            best_mag = np.maximum(mag, best_mag)
+    return best_gx, best_gy
 
 
 # ---------------------------------------------------------------- step F

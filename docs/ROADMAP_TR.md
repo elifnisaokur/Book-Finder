@@ -7,21 +7,27 @@
 - [x] Etiketleme aracı (`scripts/annotate.py`)
 - [ ] **Gerçek fotoğraf veri seti** ← en acil iş (aşağıdaki protokol)
 
-### v1 sentetik sonuçları (3 görüntü × 12 kitap / koşul, scratch backend)
+### Sentetik sonuçlar (3 görüntü × 12 kitap / koşul, scratch backend)
+
+v1.1 = renkli gradyan düzeltmesi sonrası (28.11.2026). Parantez içi: v1.
 
 | koşul | precision | recall | başlık CER | top-1 | süre (s) |
 |---|---|---|---|---|---|
-| clean | 0.97 | 0.94 | 0.00 | 0.94 | 7.1 |
-| tilt 5° / 12° | 0.97 / 0.97 | 0.94 / 0.97 | 0.01 / 0.00 | 0.94 / 0.97 | ~8 |
-| illum 0.5 | 0.89 | 0.94 | 0.00 | 0.94 | 7.9 |
-| noise σ=15 / 30 | 0.84 / 0.78 | 0.89 / 0.86 | 0.06 / 0.36 | 0.86 / 0.61 | 11 / 22 |
-| blur σ=1.5 / 3 | 0.77 / 0.75 | 0.75 / 0.75 | 0.11 / 0.59 | 0.67 / 0.33 | ~7 |
-| combined | 0.79 | 0.75 | 0.10 | 0.69 | 11.1 |
+| clean | 1.00 (0.97) | 1.00 (0.94) | 0.02 | 1.00 (0.94) | 7.2 |
+| tilt 5° / 12° | 1.00 / 0.95 | 1.00 / 1.00 | 0.00 / 0.00 | 1.00 / 1.00 | ~8 |
+| illum 0.5 | 0.90 | 1.00 | 0.00 | 1.00 (0.94) | 8.5 |
+| dark gamma | 0.95 | 0.97 | 0.00 | 0.97 (0.92) | 7.8 |
+| noise σ=15 / 30 | 1.00 / 1.00 | 1.00 / 1.00 | 0.07 / 0.44 | 0.94 / 0.61 | 9 / 19 |
+| blur σ=1.5 / 3 | 0.85 / 0.84 | 0.94 / 0.86 | 0.09 / 0.50 | 0.86 / 0.42 | ~7 |
+| combined | 0.88 | 0.97 | 0.11 | 0.89 (0.69) | 12.2 |
+| **ALL** | **0.93 (0.87)** | **0.97 (0.87)** | 0.12 | **0.87 (0.79)** | 9.4 |
 
 Gözlemler (rapora girecek):
 - **Bulanıklık en zayıf nokta:** σ=3'te OCR çöküyor (CER 0.59). → Deney: unsharp `k` artırma / Laplace keskinleştirme.
 - **Gürültü OCR süresini 3 katına çıkarıyor** (Tesseract gürültüyü yazı sanıp uğraşıyor). → Deney: medyan 5×5, Otsu öncesi Gauss.
+- **Farklı renkli ama aynı parlaklıktaki komşu kitaplar** gri görüntüde ayırt edilemiyordu → renkli gradyanla çözüldü (v1.1).
 - **Aynı renkli komşu kitaplar** baskın renk birleştirmesinde yanlışlıkla birleşebiliyor.
+- Kalan zayıflık artık tespit değil, **OCR**: gürültü σ=30 ve bulanıklık σ=3'te kitaplar bulunuyor ama okunamıyor.
 - Süre: OCR ≈ %75. Scratch tespit 1.35 s, OpenCV 0.30 s.
 
 Sentetik veri sadece kontrollü deney içindir; asıl sonuçlar gerçek fotoğraflarla raporlanmalı.
