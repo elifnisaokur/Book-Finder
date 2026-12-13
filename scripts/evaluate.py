@@ -24,6 +24,16 @@ from bookfinder.evaluation import match_detections, title_cer
 from bookfinder.finder import BookFinder
 
 
+def _hit(an, cand, gi, m, gt_poly) -> bool:
+    """Does a ranking entry point at ground-truth book gi?
+    spine: it is the detection matched to gi (IoU >= 0.5);
+    text region (face-out cover): its centre lies inside the ground-truth polygon."""
+    if cand["kind"] == "spine":
+        return gi in m and m[gi] == cand["index"]
+    cx, cy = an.quad(cand).mean(axis=0)
+    return cv2.pointPolygonTest(np.asarray(gt_poly, np.float32), (float(cx), float(cy)), False) >= 0
+
+
 def evaluate_image(finder, img_path, ann, k_list=(1, 3)):
     img = cv2.imread(str(img_path))
     an = finder.analyze(img)
@@ -39,8 +49,7 @@ def evaluate_image(finder, img_path, ann, k_list=(1, 3)):
             cers.append(title_cer(book["title"], an.spines[m[gi]].ocr.text))
         ranking = finder.query(an, book["title"])
         for k in k_list:
-            top = [r["spine"] for r in ranking[:k]]
-            if gi in m and m[gi] in top and ranking[0]["score"] > 0:
+            if ranking and ranking[0]["score"] > 0 and any(_hit(an, r, gi, m, gts[gi]) for r in ranking[:k]):
                 succ[k] += 1
     row["cer_mean"] = float(np.mean(cers)) if cers else float("nan")
     for k in k_list:
@@ -76,7 +85,7 @@ def main():
     finder = BookFinder(cfg)
     groups = defaultdict(list)
     for ann_path in sorted(Path(args.data).rglob("*.json")):
-        ann = json.loads(ann_path.read_text())
+        ann = json.loads(ann_path.read_text(encoding="utf-8"))
         img_path = ann_path.parent / ann.get("image", ann_path.stem + ".jpg")
         cond = ann_path.parent.relative_to(args.data).as_posix() or "."
         if args.limit and len(groups[cond]) >= args.limit:
@@ -89,14 +98,14 @@ def main():
 
     out = Path(args.out); out.mkdir(parents=True, exist_ok=True)
     all_rows = [r for rows in groups.values() for r in rows]
-    with open(out / "per_image.csv", "w", newline="") as f:
+    with open(out / "per_image.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=list(all_rows[0].keys()))
         w.writeheader(); w.writerows(all_rows)
 
     summary = {c: summarize(rows) for c, rows in groups.items()}
     summary["ALL"] = summarize(all_rows)
     summary["_config"] = cfg.to_dict()
-    (out / "summary.json").write_text(json.dumps(summary, indent=2))
+    (out / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
 
     lines = ["| condition | images | books | precision | recall | title CER | top-1 | top-3 | time (s) |",
              "|---|---|---|---|---|---|---|---|---|"]
@@ -105,7 +114,7 @@ def main():
             continue
         lines.append(f"| {c} | {s['images']} | {s['books']} | {s['precision']:.2f} | {s['recall']:.2f} | "
                      f"{s['title_CER']:.2f} | {s['top1']:.2f} | {s['top3']:.2f} | {s['time_s']:.1f} |")
-    (out / "summary.md").write_text("\n".join(lines) + "\n")
+    (out / "summary.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("\n" + "\n".join(lines))
 
 

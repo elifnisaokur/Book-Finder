@@ -1,4 +1,4 @@
-"""Minimal annotation tool for real bookshelf photos (run on your own computer).
+"""Minimal annotation tool for real bookshelf photos (opens an OpenCV window, needs a display).
 
     python scripts/annotate.py data/real/shelf01.jpg
 
@@ -24,7 +24,7 @@ def main():
     if img is None:
         raise SystemExit(f"cannot read {img_path}")
     ann_path = img_path.with_suffix(".json")
-    books = json.loads(ann_path.read_text())["books"] if ann_path.exists() else []
+    books = json.loads(ann_path.read_text(encoding="utf-8"))["books"] if ann_path.exists() else []
 
     s = min(1.0, MAX_SIDE / max(img.shape[:2]))
     view = cv2.resize(img, None, fx=s, fy=s)
@@ -54,7 +54,7 @@ def main():
 
     def save():
         ann_path.write_text(json.dumps({"image": img_path.name, "synthetic": False, "books": books},
-                                       indent=2, ensure_ascii=False))
+                                       indent=2, ensure_ascii=False), encoding="utf-8")
         print(f"saved {len(books)} books -> {ann_path}")
 
     cv2.namedWindow("annotate")

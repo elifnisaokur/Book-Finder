@@ -4,14 +4,16 @@
 CENG471 – Introduction to Image Processing, 2026–2027 Fall — term project (individual)
 
 Given a photo of a bookshelf and a title typed by the user, the system finds the
-book spines, rectifies and enhances each one, reads it with OCR, matches the text
-against the query and highlights the best match on the original photo.
+shelf rows and the book spines, rectifies and enhances each spine, reads it with
+OCR, also reads horizontal text (titles of books standing face-out), matches
+everything against the query and highlights the matches on the original photo.
 
 ```
-photo ─► preprocess ─► spine detection ─► rectification ─► text enhancement ─► OCR ─► matching ─► highlight
-         gray, resize   deskew (Sobel       homography,      median, CLAHE,       Tesseract  Levenshtein
-         Gaussian       histogram),         bilinear         unsharp, Otsu,
-                        edge profile        interpolation    negative
+photo ─► preprocess ─► shelf rows + spines ─► rectification ─► text enhancement ─► OCR ─► matching ─► highlight
+         gray, resize   deskew (Sobel           homography,      median, CLAHE,       Tesseract  Levenshtein
+         Gaussian       histogram), row and     bilinear         unsharp, Otsu,
+                        column edge profiles    interpolation    negative
+           └─► upright photo ─► Tesseract (sparse text) ─► word grouping ─► face-out cover titles ─┘
 ```
 
 All image-processing operations in `src/bookfinder/ip/` are implemented **from
@@ -47,13 +49,30 @@ python scripts/make_synthetic_shelf.py --out data/synthetic --n 5 --sweep
 python scripts/evaluate.py --data data/synthetic --out outputs/eval_synthetic
 python scripts/evaluate.py --data data/real --out outputs/eval_real --enhancement equalize
 
-# annotate a real photo (opens a window; run on your own computer)
+# annotate a real photo (opens an OpenCV window, needs a display)
 python scripts/annotate.py data/real/normal/shelf01.jpg
 ```
 
 `--out` receives `result.png`, `result.json` and every intermediate stage
-(`01_gray` … `08_segmentation`, tilt histogram, column profile, and one montage
-per spine under `spines/`) — these are the figures for the report and the demo.
+(`01_gray` … `08_segmentation`, tilt histogram, shelf rows, column profiles,
+`09_upright_text` with the horizontal text regions, and one montage per spine
+under `spines/`) — these are the figures for the report and the demo.
+
+### Web interface (Streamlit)
+
+```powershell
+# from the repository root (works in Windows PowerShell as well as bash)
+python -m streamlit run app.py
+```
+
+The browser opens at <http://localhost:8501>. Upload a shelf photo, type a title and
+press **Search**: the original photo and `result.png` are shown side by side, followed by
+the stage timings and one tab per pipeline step (preprocessing, tilt histogram, shelf
+rows, column profile, spine segmentation, per-spine enhancement, upright text, OCR
+ranking). Backend, contrast method, binarization and upright-text OCR can be changed in
+the sidebar. Images fit the column width and at most a share of the window height
+(sidebar → *Display*), so they shrink with the browser window. Every run is saved
+under `outputs/app/<timestamp>_*/` with the same files as `--out` above.
 
 ## Repository layout
 
@@ -68,8 +87,9 @@ src/bookfinder/
   evaluation.py        IoU, detection matching, title CER
   synthetic.py         synthetic shelf generator with ground truth
 scripts/               find_book.py, evaluate.py, make_synthetic_shelf.py, annotate.py
+app.py                 Streamlit web interface (step-by-step view of the pipeline)
 tests/                 scratch-vs-OpenCV tests, matching tests, end-to-end test
-docs/                  ALGORITHMS_TR.md (algorithm guide), ROADMAP_TR.md, LITERATURE.md
+docs/                  ALGORITHMS.md (algorithm guide), ROADMAP.md, LITERATURE.md
 data/                  see data/README.md
 ```
 

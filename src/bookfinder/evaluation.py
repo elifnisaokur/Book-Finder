@@ -1,4 +1,4 @@
-"""Evaluation metrics (defined in docs/ALGORITHMS_TR.md, section 'Değerlendirme').
+"""Evaluation metrics (defined in docs/ALGORITHMS.md, section 'Evaluation metrics').
 
 Detection    a detected spine is a true positive if its IoU with an unmatched
              ground-truth spine polygon is >= 0.5 (greedy one-to-one matching).

@@ -158,4 +158,4 @@ def write_sample(out_dir: Path, name: str, img: np.ndarray, ann: dict) -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     cv2.imwrite(str(out_dir / f"{name}.jpg"), img, [cv2.IMWRITE_JPEG_QUALITY, 92])
     ann = dict(ann, image=f"{name}.jpg")
-    (out_dir / f"{name}.json").write_text(json.dumps(ann, indent=2))
+    (out_dir / f"{name}.json").write_text(json.dumps(ann, indent=2), encoding="utf-8")

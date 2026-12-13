@@ -1,6 +1,6 @@
 """From-scratch image-processing primitives (NumPy only).
 
-Lecture mapping (see docs/ALGORITHMS_TR.md for the full explanation):
+Lecture mapping (see docs/ALGORITHMS.md for the full explanation):
 
     color.py      W3  image formation, gray-level representation
     intensity.py  W4-W6  point operations s = T(r): negative, log, gamma, stretching

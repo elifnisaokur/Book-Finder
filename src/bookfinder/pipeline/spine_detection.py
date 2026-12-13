@@ -11,6 +11,11 @@ short and scattered. So we
   C. measure, with a long vertical box filter, how densely such pixels are
      stacked on top of each other; thresholding that density keeps only long
      vertical lines (a linear filter followed by a nonlinear decision);
+  R. project onto the y axis to find the shelf ROWS: a photo often shows several
+     shelves, and a shelf board (horizontal wood grain and edges) contains no
+     long vertical lines, so the row profile drops to ~0 between two rows of
+     books. Steps D-H are then run separately for every row, so that no spine
+     can cross a shelf board;
   D. project onto the x axis: profile(x) = fraction of column x covered by long
      vertical lines; peaks of the profile are spine boundaries;
   E. consecutive boundaries define the spine regions, which are mapped back to
@@ -41,6 +46,7 @@ class Spine:
     y1: int
     quad: np.ndarray              # 4x2 corners (TL, TR, BR, BL) in ORIGINAL image coords
     wide: bool = False            # wider than max_spine_frac -> possibly several books
+    row: int = 0                  # shelf row (0 = top) the spine stands in
 
 
 @dataclass
@@ -48,6 +54,8 @@ class Detection:
     tilt_deg: float
     spines: list
     deskew_matrix: np.ndarray     # original -> deskewed work coordinates (3x3)
+    rows: list = field(default_factory=list)       # (y0, y1) of each shelf row, deskewed work coords
+    row_quads: list = field(default_factory=list)  # the same rows as 4x2 quads in ORIGINAL coords
     stages: dict = field(default_factory=dict)
     plots: dict = field(default_factory=dict)
 
@@ -124,15 +132,101 @@ def detect_spines(work: np.ndarray, work_color: np.ndarray, scale: float, cfg: C
     longline = (density >= cfg.line_density) & valid
     stages["07_long_lines"] = longline
 
-    # D. column projection profile -------------------------------------------
+    # R. shelf rows (row projection of the long lines) -------------------------
+    rows, plots["rows"] = find_shelf_rows(longline, valid, cfg, pad=Lh // 2)
+
+    edges = mag > T
+    horiz = (np.abs(gy) > T) & (np.abs(gy) > cfg.verticality_ratio * np.abs(gx)) & valid
+    T_full = geometry.to_3x3(M_rot) @ geometry.to_3x3(geometry.scale_matrix(scale, scale))
+    T_inv = np.linalg.inv(T_full)
+    min_w = max(3, int(cfg.min_spine_frac * w))
+    spines, profiles = [], []
+    for r, (ra, rb) in enumerate(rows):
+        rs = slice(ra, rb + 1)
+        # D-F. column profile of this row -> spine boundaries ---------------------
+        bounds, prof = column_boundaries(longline[rs], valid[rs], deskew_color[rs], cfg, min_w)
+        prof.update(y0=ra, y1=rb)
+        profiles.append(prof)
+
+        # G. vertical extent + H. reject segments without any text/edges -------
+        for xa, xb in zip(bounds[:-1], bounds[1:]):
+            if xb - xa < min_w:
+                continue
+            ya, yb = vertical_extent(horiz[rs, xa:xb], valid[rs, xa:xb], cfg)
+            ya, yb = ya + ra, yb + ra
+            if yb - ya < 2 * min_w:
+                continue
+            m = 2 if xb - xa > 8 else 0      # ignore the boundary edges themselves
+            if edges[ya:yb, xa + m:xb - m].mean() < cfg.min_edge_density:
+                continue
+            corners = np.array([[xa, ya], [xb, ya], [xb, yb], [xa, yb]], float)
+            quad = geometry.apply_to_points(T_inv, corners)
+            spines.append(Spine(index=len(spines), x0=xa, x1=xb, y0=ya, y1=yb, quad=quad,
+                                wide=(xb - xa) > cfg.max_spine_frac * w, row=r))
+    plots["profile"] = profiles
+
+    row_quads = [geometry.apply_to_points(T_inv, np.array([[0, a], [w - 1, a], [w - 1, b], [0, b]], float))
+                 for a, b in rows]
+    return Detection(tilt_deg=tilt, spines=spines, deskew_matrix=T_full, rows=rows,
+                     row_quads=row_quads, stages=stages, plots=plots)
+
+
+# ---------------------------------------------------------------- step R
+def _runs(mask: np.ndarray) -> list[tuple[int, int]]:
+    """Maximal runs of True in a 1-D mask as (first, last) index pairs."""
+    d = np.diff(np.concatenate([[0], mask.astype(np.int8), [0]]))
+    return list(zip(np.where(d == 1)[0], np.where(d == -1)[0] - 1))
+
+
+def find_shelf_rows(longline: np.ndarray, valid: np.ndarray, cfg: Config, pad: int = 0):
+    """Shelf rows from the row projection of the long vertical lines.
+
+    rprof(y) = fraction of the valid width of image row y covered by long
+    vertical lines. Inside a row of books every spine boundary contributes; a
+    shelf board (its wood grain and front edge are horizontal) or the empty wall
+    above the books contributes almost nothing. The smoothed profile is
+    thresholded with HYSTERESIS (as in Canny): a row is a run where the profile
+    is >= row_thr_lo * max that contains at least one point >= row_thr * max.
+    The high threshold makes sure the run really holds books, the low one lets it
+    reach the tops of the tallest books, where only a few boundaries remain.
+    Neighbouring rows are separated at the minimum of the profile between them
+    (the board); each row is padded by `pad` px (the box filter of step C
+    shortens a line at its ends) without crossing that cut.
+    If nothing qualifies, the whole image is one row (the behaviour of v1).
+    """
+    h = longline.shape[0]
+    raw = longline.sum(axis=1) / np.maximum(valid.sum(axis=1), 1)
+    smooth = filters.gaussian_smooth_1d(raw, cfg.row_sigma_frac * h)
+    peak = smooth.max()
+    hi, lo = cfg.row_thr * peak, cfg.row_thr_lo * peak
+    runs = [(a, b) for a, b in _runs(smooth >= lo) if peak > 0
+            and smooth[a:b + 1].max() >= hi and b - a + 1 >= cfg.min_row_frac * h]
+    if runs:
+        cuts = [a_end + int(np.argmin(smooth[a_end:b_start + 1]))
+                for (_, a_end), (b_start, _) in zip(runs[:-1], runs[1:])]
+        tops, bottoms = [0] + cuts, cuts + [h - 1]
+        rows = [(int(max(tops[i], a - pad)), int(min(bottoms[i], b + pad))) for i, (a, b) in enumerate(runs)]
+    else:
+        rows = [(0, h - 1)]
+    return rows, {"raw": raw, "smooth": smooth, "thr": hi, "thr_lo": lo, "rows": rows}
+
+
+# ---------------------------------------------------------------- steps D-F
+def column_boundaries(longline: np.ndarray, valid: np.ndarray, color: np.ndarray, cfg: Config,
+                      min_w: int) -> tuple[list, dict]:
+    """Spine boundaries (x positions) inside one shelf row.
+
+    D. profile(x) = fraction of column x of the row covered by long lines,
+       smoothed; its peaks are the boundary candidates;
+    E. the outermost valid columns close the first and the last segment;
+    F. weak boundaries between parts of the same dominant color are removed.
+    """
+    h, w = longline.shape
     col_valid = valid.sum(axis=0)
     profile = longline.sum(axis=0) / np.maximum(col_valid, 1)
     profile_s = filters.gaussian_smooth_1d(profile, cfg.profile_sigma)
-    min_w = max(3, int(cfg.min_spine_frac * w))
     peaks = find_peaks(profile_s, min_w, cfg.peak_rel_height)
-    plots["profile"] = {"raw": profile, "smooth": profile_s, "peaks": peaks}
 
-    # E. segments between consecutive boundaries ---------------------------------
     cols = np.where(col_valid > 0.5 * h)[0]
     if cols.size == 0:
         cols = np.arange(w)
@@ -140,33 +234,8 @@ def detect_spines(work: np.ndarray, work_color: np.ndarray, scale: float, cfg: C
     inner = [p for p in peaks if left + min_w <= p <= right - min_w]
     bounds = [left] + inner + [right]
     strength = [np.inf] + [profile_s[p] / max(profile_s.max(), 1e-9) for p in inner] + [np.inf]
-
-    # F. merge over-segmented neighbours (text lines inside one spine) ------------
-    bounds = merge_by_dominant_color(deskew_color, valid, bounds, strength, cfg)
-    plots["profile"]["merged_bounds"] = bounds
-
-    # G. vertical extent + H. reject segments without any text/edges -----------
-    edges = mag > T
-    horiz = (np.abs(gy) > T) & (np.abs(gy) > cfg.verticality_ratio * np.abs(gx)) & valid
-    T_full = geometry.to_3x3(M_rot) @ geometry.to_3x3(geometry.scale_matrix(scale, scale))
-    T_inv = np.linalg.inv(T_full)
-    spines = []
-    for xa, xb in zip(bounds[:-1], bounds[1:]):
-        if xb - xa < min_w:
-            continue
-        ya, yb = vertical_extent(horiz[:, xa:xb], valid[:, xa:xb], cfg)
-        if yb - ya < 2 * min_w:
-            continue
-        m = 2 if xb - xa > 8 else 0      # ignore the boundary edges themselves
-        if edges[ya:yb, xa + m:xb - m].mean() < cfg.min_edge_density:
-            continue
-        corners = np.array([[xa, ya], [xb, ya], [xb, yb], [xa, yb]], float)
-        quad = geometry.apply_to_points(T_inv, corners)
-        spines.append(Spine(index=len(spines), x0=xa, x1=xb, y0=ya, y1=yb, quad=quad,
-                            wide=(xb - xa) > cfg.max_spine_frac * w))
-
-    return Detection(tilt_deg=tilt, spines=spines, deskew_matrix=T_full,
-                     stages=stages, plots=plots)
+    bounds = merge_by_dominant_color(color, valid, bounds, strength, cfg)
+    return bounds, {"raw": profile, "smooth": profile_s, "peaks": peaks, "merged_bounds": bounds}
 
 
 # ---------------------------------------------------------------- step B helper

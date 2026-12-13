@@ -1,0 +1,6 @@
+[server]
+# don't ask for an e-mail in the terminal on the first `streamlit run`
+showEmailPrompt = false
+
+[browser]
+gatherUsageStats = false

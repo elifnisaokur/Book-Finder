@@ -22,4 +22,4 @@ Annotation format (one JSON per image, created with `scripts/annotate.py`):
 
 Polygon corners are in original-image pixel coordinates, in the order
 top-left, top-right, bottom-right, bottom-left of the spine.
-Collection protocol: see `docs/ROADMAP_TR.md`.
+Collection protocol: see `docs/ROADMAP.md`.
