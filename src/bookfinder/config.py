@@ -62,6 +62,7 @@ class Config:
     # --- 5. OCR -------------------------------------------------------------
     ocr_lang: str = "eng+tur"
     ocr_psm: int = 6                # Tesseract page segmentation mode (6 = single block)
+    ocr_workers: int = 0            # spines read in parallel (0 = number of CPU cores, 1 = one by one)
     min_word_conf: float = 30.0
 
     # --- 5b. horizontal text (face-out covers, labels) ---------------------

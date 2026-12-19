@@ -56,4 +56,6 @@ def enhance_for_ocr(img: np.ndarray, cfg: Config, ops, pad: int = 12) -> dict:
 
     st["ocr_gray"] = np.pad(f, pad, constant_values=255)
     st["ocr_binary"] = np.pad(binary, pad, constant_values=255)
+    # the opposite polarity, in case the background was judged wrongly (step 8 tries both)
+    st["ocr_binary_flipped"] = np.pad(255 - binary, pad, constant_values=255)
     return st

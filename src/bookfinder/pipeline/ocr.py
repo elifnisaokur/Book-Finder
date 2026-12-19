@@ -60,4 +60,15 @@ def recognize(enhanced_by_orientation: dict[str, dict], cfg: Config) -> OcrResul
         r.orientation, r.variant = best.orientation, "ocr_gray"
         if r.score > best.score:
             best = r
+    if cfg.binarize:
+        # Polarity check: the background/text decision in text_enhance is a rule
+        # of thumb and can be wrong (e.g. when the spine box includes the dark gap
+        # next to a light book). Read the opposite-polarity binary too and keep
+        # whichever Tesseract is more confident about.
+        oris = [best.orientation] if best.orientation else list(enhanced_by_orientation)
+        for ori in oris:
+            r = ocr_image(enhanced_by_orientation[ori]["ocr_binary_flipped"], cfg)
+            r.orientation, r.variant = ori, "ocr_binary_flipped"
+            if r.score > best.score:
+                best = r
     return best

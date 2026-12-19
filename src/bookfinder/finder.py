@@ -14,7 +14,9 @@ Candidates of two kinds are ranked together:
 from __future__ import annotations
 
 import json
+import os
 import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -70,8 +72,8 @@ class BookFinder:
         det = spine_detection.detect_spines(prep.work, prep.work_color, prep.scale, cfg, ops)
         t["detection"] = time.perf_counter() - t0
 
-        t_rect = t_enh = t_ocr = 0.0
-        results = []
+        t_rect = t_enh = 0.0
+        enhanced_all = []
         for sp in det.spines:
             t0 = time.perf_counter()
             strip = rectification.rectify_spine(prep.gray_full, sp.quad, cfg, ops)
@@ -79,13 +81,17 @@ class BookFinder:
             t_rect += time.perf_counter() - t0
 
             t0 = time.perf_counter()
-            enhanced = {k: text_enhance.enhance_for_ocr(v, cfg, ops) for k, v in oriented.items()}
+            enhanced_all.append({k: text_enhance.enhance_for_ocr(v, cfg, ops) for k, v in oriented.items()})
             t_enh += time.perf_counter() - t0
 
-            t0 = time.perf_counter()
-            res = ocr.recognize(enhanced, cfg)
-            t_ocr += time.perf_counter() - t0
-            results.append(SpineResult(spine=sp, ocr=res, enhanced=enhanced))
+        # OCR: every spine is independent, so several Tesseract processes run at
+        # the same time. The results come back in spine order and are the same
+        # as with sequential OCR; only the wall-clock time changes.
+        t0 = time.perf_counter()
+        ocr_results = _ocr_parallel(enhanced_all, cfg)
+        t_ocr = time.perf_counter() - t0
+        results = [SpineResult(spine=sp, ocr=res, enhanced=enh)
+                   for sp, res, enh in zip(det.spines, ocr_results, enhanced_all)]
         t.update(rectification=t_rect, enhancement=t_enh, ocr=t_ocr)
 
         texts = None
@@ -169,6 +175,30 @@ class BookFinder:
             ori = r.ocr.orientation or "cw"
             viz.spine_montage(sp_dir / f"spine_{r.spine.index:02d}.png", r.enhanced[ori],
                               f"#{r.spine.index} [{ori}/{r.ocr.variant}] OCR: {r.ocr.text[:60]!r}")
+
+
+def _ocr_parallel(enhanced_all: list, cfg: Config) -> list:
+    """ocr.recognize for every spine, `cfg.ocr_workers` at a time.
+
+    Each pytesseract call starts its own tesseract process, so Python threads
+    are enough for real parallelism. OMP_THREAD_LIMIT=1 stops each process from
+    starting several threads of its own, which would make them compete for the
+    same CPU cores.
+    """
+    workers = cfg.ocr_workers or os.cpu_count() or 1
+    workers = max(1, min(workers, len(enhanced_all)))
+    if workers == 1:
+        return [ocr.recognize(e, cfg) for e in enhanced_all]
+    old = os.environ.get("OMP_THREAD_LIMIT")
+    os.environ["OMP_THREAD_LIMIT"] = "1"
+    try:
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            return list(pool.map(lambda e: ocr.recognize(e, cfg), enhanced_all))
+    finally:
+        if old is None:
+            os.environ.pop("OMP_THREAD_LIMIT", None)
+        else:
+            os.environ["OMP_THREAD_LIMIT"] = old
 
 
 def _json_default(o):
