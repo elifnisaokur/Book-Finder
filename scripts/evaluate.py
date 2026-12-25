@@ -96,6 +96,10 @@ def main():
         print(f"[{cond}] {row['image']}: det {row['tp']}/{row['n_gt']} (of {row['n_det']}), "
               f"top1 {row['top1']}/{row['n_gt']}, CER {row['cer_mean']:.2f}, {row['t_total']:.1f}s")
 
+    if not groups:
+        raise SystemExit(f"no annotation files (*.json) in {args.data}; "
+                         "create them with scripts/annotate.py")
+
     out = Path(args.out); out.mkdir(parents=True, exist_ok=True)
     all_rows = [r for rows in groups.values() for r in rows]
     with open(out / "per_image.csv", "w", newline="", encoding="utf-8") as f:

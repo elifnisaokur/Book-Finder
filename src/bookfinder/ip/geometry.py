@@ -45,10 +45,6 @@ def to_3x3(M: np.ndarray) -> np.ndarray:
     return M if M.shape == (3, 3) else np.vstack([M, [0, 0, 1]])
 
 
-def invert_affine(M: np.ndarray) -> np.ndarray:
-    return np.linalg.inv(to_3x3(M))[:2]
-
-
 def apply_to_points(M: np.ndarray, pts: np.ndarray) -> np.ndarray:
     """Transform an (N, 2) array of (x, y) points with a 2x3 or 3x3 matrix."""
     pts = np.asarray(pts, dtype=np.float64)
@@ -140,17 +136,6 @@ def resize(img: np.ndarray, width: int, height: int, interpolation: str = "bilin
     ys = np.clip((np.arange(height) + 0.5) * H / height - 0.5, 0, H - 1)
     X, Y = np.meshgrid(xs, ys)
     return _sample(img, X, Y, interpolation, border_value=0)
-
-
-def rotate_bound(img: np.ndarray, angle_deg: float, interpolation: str = "bilinear",
-                 border_value: float = 0) -> tuple[np.ndarray, np.ndarray]:
-    """Rotate about the centre and enlarge the canvas so nothing is cut off.
-
-    Returns (rotated image, 2x3 matrix original -> rotated), the matrix is
-    needed later to map detections back to the original image.
-    """
-    M, size = bound_rotation(img.shape[:2], angle_deg)
-    return warp(img, M, size, interpolation, border_value), M
 
 
 def bound_rotation(shape: tuple[int, int], angle_deg: float) -> tuple[np.ndarray, tuple[int, int]]:

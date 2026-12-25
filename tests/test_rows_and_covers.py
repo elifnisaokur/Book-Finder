@@ -104,7 +104,8 @@ def test_a_boundary_between_words_separates_them():
 # ---------------------------------------------------------------- end to end
 @pytest.mark.skipif(shutil.which("tesseract") is None, reason="tesseract not installed")
 def test_face_out_cover_is_found_and_highlighted():
-    shelf, _ = make_sample(seed=7, d=Degradation())
+    # seed 11: no spine on this shelf has the title of the cover
+    shelf, _ = make_sample(seed=11, d=Degradation())
     h = shelf.shape[0]
     cover_w = int(0.62 * h)
     panel = Image.new("RGB", (cover_w + 80, h), (22, 38, 60))            # same dark wood (BGR->RGB)

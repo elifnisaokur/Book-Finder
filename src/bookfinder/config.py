@@ -8,7 +8,7 @@ experiments, so that every experiment is reproducible.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, asdict, field
+from dataclasses import dataclass, asdict
 
 
 @dataclass
@@ -76,8 +76,6 @@ class Config:
 
     # --- 6. matching ------------------------------------------------------
     match_threshold: float = 0.55   # below this score we report "not found"
-
-    extra: dict = field(default_factory=dict)
 
     def to_dict(self) -> dict:
         return asdict(self)

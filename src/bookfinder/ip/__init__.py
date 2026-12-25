@@ -3,7 +3,7 @@
 Lecture mapping (see docs/ALGORITHMS.md for the full explanation):
 
     color.py      W3  image formation, gray-level representation
-    intensity.py  W4-W6  point operations s = T(r): negative, log, gamma, stretching
+    intensity.py  W4-W6  point operations s = T(r): negative, gamma, stretching
     histogram.py  W5-W7  histogram, equalization, local (CLAHE) equalization, Otsu
     filters.py    W8-W9  correlation/convolution, box/Gaussian/median, Laplacian,
                          unsharp masking / high-boost, Sobel gradient

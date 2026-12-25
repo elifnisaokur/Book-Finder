@@ -71,11 +71,6 @@ def separable_filter(img: np.ndarray, kx: np.ndarray, ky: np.ndarray,
 # Smoothing filters
 # --------------------------------------------------------------------------
 
-def box_kernel(m: int, n: int | None = None) -> np.ndarray:
-    n = m if n is None else n
-    return np.full((m, n), 1.0 / (m * n))
-
-
 def box_filter(img: np.ndarray, m: int, n: int | None = None, border: str = "reflect101") -> np.ndarray:
     """Averaging (box) filter, float output."""
     n = m if n is None else n
@@ -93,11 +88,6 @@ def gaussian_kernel1d(ksize: int, sigma: float) -> np.ndarray:
     x = np.arange(ksize) - (ksize - 1) / 2.0
     k = np.exp(-(x ** 2) / (2.0 * sigma ** 2))
     return k / k.sum()
-
-
-def gaussian_kernel2d(ksize: int, sigma: float) -> np.ndarray:
-    k = gaussian_kernel1d(ksize, sigma)
-    return np.outer(k, k)
 
 
 def gaussian_blur(img: np.ndarray, ksize: int = 5, sigma: float = 1.0,
@@ -126,16 +116,10 @@ def median_filter(img: np.ndarray, ksize: int = 3) -> np.ndarray:
 
 # Discrete Laplacian  d2f/dx2 + d2f/dy2  (centre coefficient negative)
 LAPLACIAN_4 = np.array([[0, 1, 0], [1, -4, 1], [0, 1, 0]], dtype=np.float64)
-LAPLACIAN_8 = np.array([[1, 1, 1], [1, -8, 1], [1, 1, 1]], dtype=np.float64)
 
 
 def laplacian(img: np.ndarray, kernel: np.ndarray = LAPLACIAN_4) -> np.ndarray:
     return correlate2d(img, kernel)
-
-
-def laplacian_sharpen(img: np.ndarray, kernel: np.ndarray = LAPLACIAN_4, c: float = -1.0) -> np.ndarray:
-    """g = f + c * Laplacian(f); c = -1 because the centre coefficient is negative."""
-    return to_uint8(img.astype(np.float64) + c * laplacian(img, kernel))
 
 
 def unsharp_mask(img: np.ndarray, sigma: float = 1.5, amount: float = 1.0) -> np.ndarray:

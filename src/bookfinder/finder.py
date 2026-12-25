@@ -40,7 +40,6 @@ class SpineResult:
 
 @dataclass
 class Analysis:
-    image_shape: tuple
     tilt_deg: float
     spines: list                       # list[SpineResult]
     timings: dict = field(default_factory=dict)
@@ -101,7 +100,7 @@ class BookFinder:
             t["upright_ocr"] = time.perf_counter() - t0
         t["total"] = sum(t.values())
 
-        an = Analysis(image_shape=img_bgr.shape, tilt_deg=det.tilt_deg, spines=results,
+        an = Analysis(tilt_deg=det.tilt_deg, spines=results,
                       timings=t, prep=prep, detection=det, texts=texts)
         if debug_dir is not None:
             self._save_debug(Path(debug_dir), img_bgr, an)

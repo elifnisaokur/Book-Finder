@@ -33,24 +33,24 @@ Python ≥ 3.10 and the Tesseract binary are required.
 #            and add the install folder to PATH)
 python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-pytest                                                 # 23 tests
+pytest                                                 # 30 tests
 ```
 
 ## Usage
 
 ```bash
 # find a book
-python scripts/find_book.py --image data/raw/shelf01.jpg --query "Ince Memed" --out outputs/demo
+python scripts/find_book.py --image data/real/2.jpeg --query "Istanbul Uc Sehrin Hikayesi" --out outputs/demo
 
-# synthetic data for controlled experiments (10 degradation conditions)
-python scripts/make_synthetic_shelf.py --out data/synthetic --n 5 --sweep
+# synthetic data for controlled experiments (10 degradation conditions, 30 images)
+python scripts/make_synthetic_shelf.py --out data/synthetic --n 3 --sweep
 
 # evaluation (precision/recall of spines, title CER, top-1/top-3 retrieval, time)
 python scripts/evaluate.py --data data/synthetic --out outputs/eval_synthetic
-python scripts/evaluate.py --data data/real --out outputs/eval_real --enhancement equalize
 
-# annotate a real photo (opens an OpenCV window, needs a display)
-python scripts/annotate.py data/real/normal/shelf01.jpg
+# annotate a real photo (opens an OpenCV window, needs a display), then evaluate it
+python scripts/annotate.py data/real/2.jpeg
+python scripts/evaluate.py --data data/real --out outputs/eval_real
 ```
 
 `--out` receives `result.png`, `result.json` and every intermediate stage
@@ -87,6 +87,9 @@ src/bookfinder/
   evaluation.py        IoU, detection matching, title CER
   synthetic.py         synthetic shelf generator with ground truth
 scripts/               find_book.py, evaluate.py, make_synthetic_shelf.py, annotate.py
+report_check.py        extra tables of the report (synthetic images)
+real_photo_check.py    tables of the report for the bookshelf photo
+report_figures.py      figures of the report
 app.py                 Streamlit web interface (step-by-step view of the pipeline)
 tests/                 scratch-vs-OpenCV tests, matching tests, end-to-end test
 docs/                  ALGORITHMS.md (algorithm guide), ROADMAP.md, LITERATURE.md
@@ -94,7 +97,8 @@ data/                  see data/README.md
 ```
 
 ## Environment used for development
-Python 3.13, NumPy 2.5, OpenCV 5.0, Tesseract 5.3.4 (eng+tur), Linux.
+Windows, Python 3.13.4, NumPy 2.5.5, OpenCV 5.1.0, Streamlit 1.67.0, pytesseract 0.3.13,
+Tesseract with the eng and tur language data.
 
 ## References
 See `docs/LITERATURE.md`.

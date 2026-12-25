@@ -36,7 +36,7 @@ colour photo ──► [1] preprocessing ──► [2] shelf rows + spine detect
 | Stage | File | Lecture week |
 |---|---|---|
 | Grayscale conversion | `ip/color.py` | W3 (image formation, grayscale) |
-| Point transforms (negative, log, gamma, stretching) | `ip/intensity.py` | W4–W6 |
+| Point transforms (negative, gamma, stretching) | `ip/intensity.py` | W4–W6 |
 | Histogram, equalization, CLAHE, Otsu | `ip/histogram.py` | W5–W7 |
 | Correlation/convolution, Gaussian, median, Laplacian, unsharp, Sobel | `ip/filters.py` | W8–W9 |
 | Affine/projective transforms, inverse mapping, interpolation | `ip/geometry.py` | W4 |
@@ -114,6 +114,7 @@ edges less than an averaging filter.
 ### 2.6 Laplacian and sharpening
 $\nabla^2 f = f(x+1,y)+f(x-1,y)+f(x,y+1)+f(x,y-1)-4f(x,y)$,
 sharpening $g = f + c\,\nabla^2 f$, with `c = -1` because the centre coefficient is negative.
+The code contains only the Laplacian itself (`laplacian`); the pipeline sharpens with unsharp masking (2.7).
 
 ### 2.7 Unsharp masking / high-boost
 $\text{mask} = f - G_\sigma * f$, $g = f + k\cdot\text{mask}$.

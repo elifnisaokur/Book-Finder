@@ -27,16 +27,6 @@ def negative(img: np.ndarray) -> np.ndarray:
     return apply_lut(img, to_uint8(L - 1 - r))
 
 
-def log_transform(img: np.ndarray) -> np.ndarray:
-    """s = c log(1 + r), c chosen so that r = 255 maps to s = 255.
-
-    Expands dark values and compresses bright ones.
-    """
-    r = np.arange(L, dtype=np.float64)
-    c = (L - 1) / np.log(L)
-    return apply_lut(img, to_uint8(c * np.log1p(r)))
-
-
 def gamma_transform(img: np.ndarray, gamma: float, c: float = 1.0) -> np.ndarray:
     """Power law s = c r^gamma on intensities normalised to [0, 1].
 
